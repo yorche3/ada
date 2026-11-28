@@ -1,4 +1,16 @@
+with AUnit.Reporter.Text; use AUnit.Reporter.Text;
+with AUnit.Run; use AUnit.Run;
+with AUnit; use AUnit;
+
+with Efficient_Sort_Suite;
+
 procedure Tests is
+   Failed_Tests : exception;
+
+   function Runner is new Test_Runner_With_Status (Efficient_Sort_Suite.Suite);
+   Reporter : Text_Reporter;
 begin
-   null;
+   if Runner (Reporter) /= Success then
+      raise Failed_Tests;
+   end if;
 end Tests;
