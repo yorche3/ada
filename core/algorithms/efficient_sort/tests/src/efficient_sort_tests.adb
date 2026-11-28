@@ -2,8 +2,7 @@ with AUnit.Assertions; use AUnit.Assertions;
 with AUnit.Test_Cases; use AUnit.Test_Cases;
 
 package body Efficient_Sort_Tests is
-   --  Positional aggregates of an unconstrained Integer index start at
-   --  Integer'First, so every fixture is rebased to 1 on a fresh container.
+   --  Normaliza el índice inicial a 1 en una copia nueva.
    function Fresh (Values : Integer_Array) return Integer_Array_Access is
       Result : constant Integer_Array_Access :=
         new Integer_Array (1 .. Values'Length);
@@ -15,7 +14,7 @@ package body Efficient_Sort_Tests is
    end Fresh;
 
    function Image (Values : Integer_Array) return String is
-      Text : String (1 .. 12 * Values'Length + 2) := (others => ' ');
+      Text : String (1 .. Integer'Width * Values'Length + 2) := (others => ' ');
       Last : Natural := 0;
    begin
       for V of Values loop
@@ -29,8 +28,7 @@ package body Efficient_Sort_Tests is
       return "[" & Text (1 .. Last) & " ]";
    end Image;
 
-   --  Shared executor: sorts a fresh copy of the input and compares length,
-   --  order and every element (hence multiplicities) with the expected output.
+   --  Ejecutor compartido: ordena una copia y compara longitud, orden y valores.
    procedure Check
      (T          : Sort_Test;
       Case_Name  : String;
@@ -41,7 +39,7 @@ package body Efficient_Sort_Tests is
         AUnit.Message_String'(T.Label).all & " " & Case_Name;
       Source  : constant Integer_Array_Access := Fresh (Input);
       Result  : constant Integer_Array_Access := T.Sort (Source);
-      --  Evaluated lazily so a null result never dereferences in a message.
+      --  Evaluación condicional para no desreferenciar un resultado `null`.
       Found   : constant String :=
         (if Result = null then "absent" else Image (Result.all));
    begin
@@ -149,8 +147,7 @@ package body Efficient_Sort_Tests is
       Check (Sort_Test (T), "empty", Empty_Input, Empty_Output);
    end Test_Single_And_Empty;
 
-   --  Absent input is a null access; it must differ from a present empty
-   --  sequence and from the present [0] and [-1], each holding its own value.
+   --  `null` representa ausencia y debe distinguirse de `[]`, `[0]` y `[-1]`.
    procedure Test_Absent (T : in out Test_Case'Class) is
       Subject : constant String := Label_Of (Sort_Test (T)) & " absent";
       Absent  : constant Integer_Array_Access := null;
@@ -180,9 +177,7 @@ package body Efficient_Sort_Tests is
               Subject & ": [-1] should stay [-1]");
    end Test_Absent;
 
-   --  Ownership from the notes under the table: quick/heap keep identity and
-   --  hold the output in the input container; merge/red-black leave the input
-   --  untouched and return another container, even for empty and singleton.
+   --  Propiedad: Quick/Heap conservan identidad; Merge/LLRB devuelven otra copia.
    procedure Test_Ownership (T : in out Test_Case'Class) is
       Subject : constant String := Label_Of (Sort_Test (T)) & " ownership";
       Values  : constant Integer_Array := (3, 1, 2);
@@ -217,16 +212,16 @@ package body Efficient_Sort_Tests is
       Check_Container ("empty", (1 .. 0 => 0));
    end Test_Ownership;
 
-   --  Heap group, from the notes under the case table: the heap property after
-   --  building and after each extraction, the sorted suffix and every prefix
-   --  value <= the suffix. Uses the inspection steps the contract declares.
+   --  Invariantes del heap tras construir y tras cada extracción.
    procedure Test_Heap_Invariants (T : in out Test_Case'Class) is
       Subject : constant String :=
         Label_Of (Sort_Test (T)) & " heap invariants";
 
       procedure Check_Case (Case_Name : String; Input : Integer_Array) is
+         --  Índice base 1 requerido por `Work (I / 2) >= Work (I)`.
          Work : Integer_Array (1 .. Input'Length);
          Last : Integer;
+         Root : constant Integer := 1;
       begin
          for I in Input'Range loop
             Work (I - Input'First + 1) := Input (I);
@@ -242,12 +237,12 @@ package body Efficient_Sort_Tests is
          Last := Work'Last;
          while Last > 1 loop
             declare
-               Held : constant Integer := Work (1);
+               Held : constant Integer := Work (Root);
             begin
-               Work (1) := Work (Last);
+               Work (Root) := Work (Last);
                Work (Last) := Held;
             end;
-            Heap_Sift_Down (Work, 1, Last - 1);
+            Heap_Sift_Down (Work, Root, Last - 1);
             for I in 2 .. Last - 1 loop
                Assert (Work (I / 2) >= Work (I),
                        Subject & " " & Case_Name
@@ -273,11 +268,7 @@ package body Efficient_Sort_Tests is
       Check_Case ("duplicates", (4, 10, 3, 5, 1, 4));
    end Test_Heap_Invariants;
 
-   --  Tree group, from the notes under the case table: after each completed
-   --  insertion, BST order against ancestor bounds, black root, no red-red
-   --  link, equal black height, no red right link (LLRB) and counts summing to
-   --  the insertions. The contract's Tree_View exposes node 1 as the root and
-   --  0 as an absent link.
+   --  Invariantes del LLRB tras cada inserción usando la vista de solo lectura.
    procedure Test_Tree_Invariants (T : in out Test_Case'Class) is
       Subject : constant String :=
         Label_Of (Sort_Test (T)) & " tree invariants";
@@ -303,14 +294,20 @@ package body Efficient_Sort_Tests is
       end Check_Order;
 
       function Black_Height (Index : Integer) return Natural is
+         --  Un índice fuera de rango ya lo reporta Check_Order; aquí se trata como ausente.
+         function Safe (Child : Integer) return Integer is
+           (if Child = 0 then 0
+            elsif Child >= Current'First and then Child <= Current'Last
+            then Child
+            else 0);
          Left_Height  : Natural;
          Right_Height : Natural;
       begin
          if Index = 0 then
             return 1;
          end if;
-         Left_Height := Black_Height (Current (Index).Left);
-         Right_Height := Black_Height (Current (Index).Right);
+         Left_Height := Black_Height (Safe (Current (Index).Left));
+         Right_Height := Black_Height (Safe (Current (Index).Right));
          Assert (Left_Height = Right_Height,
                  Subject & ": both subtrees should keep the same black height");
          return Left_Height
@@ -324,11 +321,17 @@ package body Efficient_Sort_Tests is
             return;
          end if;
          if Current (Index).Left /= 0 then
+            Assert (Current (Index).Left >= Current'First
+                    and then Current (Index).Left <= Current'Last,
+                    Subject & ": left child index should stay in the view");
             Red_Child := Current (Current (Index).Left).Color = Red;
             Assert (Current (Index).Color /= Red or else not Red_Child,
                     Subject & ": a red node should not have a red left child");
          end if;
          if Current (Index).Right /= 0 then
+            Assert (Current (Index).Right >= Current'First
+                    and then Current (Index).Right <= Current'Last,
+                    Subject & ": right child index should stay in the view");
             Red_Child := Current (Current (Index).Right).Color = Red;
             Assert (not Red_Child,
                     Subject & ": LLRB should keep no red right link");
@@ -373,6 +376,8 @@ package body Efficient_Sort_Tests is
          end loop;
       end Check_Case;
    begin
+      Assert (Tree_View ((1 .. 0 => 0))'Length = 0,
+              Subject & ": an empty input should give an empty view");
       Check_Case ("left rotation", (1 => 1, 2 => 2));
       Check_Case ("right rotation", (1 => 3, 2 => 2, 3 => 1));
       Check_Case ("combined rotations", (1 => 3, 2 => 1, 3 => 2));
@@ -381,6 +386,20 @@ package body Efficient_Sort_Tests is
       Check_Case ("reverse propagation",
                   (1 => 7, 2 => 6, 3 => 5, 4 => 4, 5 => 3, 6 => 2, 7 => 1));
       Check_Case ("counts", (1 => 2, 2 => 2, 3 => 1, 4 => 3, 5 => 2));
+      Check_Case ("negatives", (1 => -3, 2 => -1, 3 => -2));
+      Check_Case ("zero and repeated", (1 => 0, 2 => -5, 3 => -5));
+      Check_Case
+        ("fifteen ascending",
+         (1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 6, 7 => 7, 8 => 8,
+          9 => 9, 10 => 10, 11 => 11, 12 => 12, 13 => 13, 14 => 14, 15 => 15));
+      Check_Case
+        ("fifteen descending",
+         (1 => 15, 2 => 14, 3 => 13, 4 => 12, 5 => 11, 6 => 10, 7 => 9,
+          8 => 8, 9 => 7, 10 => 6, 11 => 5, 12 => 4, 13 => 3, 14 => 2, 15 => 1));
+      Check_Case
+        ("fifteen shuffled",
+         (1 => 8, 2 => 3, 3 => 12, 4 => 1, 5 => 15, 6 => 6, 7 => 10, 8 => 2,
+          9 => 14, 10 => 5, 11 => 11, 12 => 4, 13 => 13, 14 => 7, 15 => 9));
    end Test_Tree_Invariants;
 
    overriding procedure Register_Tests (T : in out Sort_Test) is
@@ -400,7 +419,7 @@ package body Efficient_Sort_Tests is
         (T, Test_Single_And_Empty'Access, "Single element and empty");
       Register_Routine (T, Test_Absent'Access, "Absent input");
       Register_Routine (T, Test_Ownership'Access, "Ownership");
-      --  Each invariant group belongs to the structure its algorithm builds.
+      --  Cada grupo de invariantes se registra solo en su estructura.
       case T.Kind is
          when Heap =>
             Register_Routine

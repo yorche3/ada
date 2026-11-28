@@ -25,7 +25,7 @@ package body Efficient_Sort_Suite is
          Result.Add_Test (Item);
       end Add;
    begin
-      --  Quick and heap sort mutate their input; merge and red-black do not.
+      --  Quick y Heap mutan in-situ; Merge y Rojo-Negro devuelven copia nueva.
       Add ("Quick_Sort", Quick_Sort'Access, True, Quick);
       Add ("Merge_Sort", Merge_Sort'Access, False, Merge);
       Add ("Heap_Sort", Heap_Sort'Access, True, Heap);

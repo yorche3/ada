@@ -8,8 +8,7 @@ package Efficient_Sort_Tests is
 
    type Algorithm_Kind is (Quick, Merge, Heap, Red_Black);
 
-   --  One fixture per algorithm: all four share the same contract, so every
-   --  case runs against each of them.
+   --  Un fixture por algoritmo: los cuatro comparten contrato y casos.
    type Sort_Test is new AUnit.Test_Cases.Test_Case with record
       Label   : AUnit.Message_String;
       Sort    : Sort_Function;
