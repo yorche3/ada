@@ -1,0 +1,21 @@
+name = "tests"
+description = "Unit Testing for distributed_sort"
+version = "0.1.0-dev"
+
+authors = ["Yorche"]
+maintainers = ["Yorche <hyaoki123@gmail.com>"]
+maintainers-logins = ["yorche3"]
+licenses = "GPL-3.0-or-later"
+website = ""
+tags = []
+
+executables = ["tests"]
+
+[[depends-on]]
+distributed_sort = "*"
+
+[[pins]]
+distributed_sort = { path='..' }
+
+[[depends-on]]
+aunit = "^26.0.0"
