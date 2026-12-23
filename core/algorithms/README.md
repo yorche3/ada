@@ -14,7 +14,7 @@ Los módulos de esta fase siguen el patrón **biblioteca (`alr init --lib`) + su
 | [`data_structures_basics/`](data_structures_basics/) | [06_Data_Structures_Basics](https://yorche3.github.io/programming_languages/core/algorithms/06_Data_Structures_Basics/) | `--lib` + `tests/` (`--bin`) | 4 | ✅ |
 | [`data_structures_advanced/`](data_structures_advanced/) | [07_Data_Structures_Advanced](https://yorche3.github.io/programming_languages/core/algorithms/07_Data_Structures_Advanced/) | `--lib` + `tests/` (`--bin`) | 19 | ✅ |
 | [`efficient_sort/`](efficient_sort/) | [08_Efficient_Sort](https://yorche3.github.io/programming_languages/core/algorithms/08_Efficient_Sort/) | `--lib` + `tests/` (`--bin`) | 50 | ✅ |
-| `distributed_sort` | [09_Distributed_Sort](https://yorche3.github.io/programming_languages/core/algorithms/09_Distributed_Sort/) | — | — | 📋 |
+| [`distributed_sort/`](distributed_sort/) | [09_Distributed_Sort](https://yorche3.github.io/programming_languages/core/algorithms/09_Distributed_Sort/) | `--lib` + `tests/` (`--bin`) | 5 | ✅ |
 | `searching` | [10_Searching](https://yorche3.github.io/programming_languages/core/algorithms/10_Searching/) | — | — | 📋 |
 
 > **ES:** Los módulos se listan en el orden canónico de la numeración `05_` a `10_`. Los pendientes se documentan al implementarse.
@@ -59,15 +59,26 @@ algorithms/
 │   ├── data_structures_advanced.gpr
 │   ├── alire.toml
 │   └── README.md
-└── efficient_sort/                 # 08_Efficient_Sort — lib + tests
+├── efficient_sort/                 # 08_Efficient_Sort — lib + tests
+│   ├── src/
+│   │   ├── efficient_sort.ads
+│   │   └── efficient_sort.adb
+│   ├── tests/
+│   │   ├── src/
+│   │   ├── tests.gpr
+│   │   └── alire.toml
+│   ├── efficient_sort.gpr
+│   ├── alire.toml
+│   └── README.md
+└── distributed_sort/               # 09_Distributed_Sort — lib + tests
     ├── src/
-    │   ├── efficient_sort.ads
-    │   └── efficient_sort.adb
+    │   ├── distributed_sort.ads
+    │   └── distributed_sort.adb
     ├── tests/
     │   ├── src/
     │   ├── tests.gpr
     │   └── alire.toml
-    ├── efficient_sort.gpr
+    ├── distributed_sort.gpr
     ├── alire.toml
     └── README.md
 ```
@@ -83,7 +94,7 @@ algorithms/
 | **Andamiaje** | `alr init --lib --in-place {modulo}` + `alr init --bin tests` + `alr with {modulo} --use=..` + `alr with aunit` |
 | **Framework de tests** | AUnit 26.0.0, registrado con `AUnit.Test_Caller` y ejecutado con `AUnit.Run.Test_Runner_With_Status` |
 | **Separación** | `src/` (contrato `.ads` + implementación `.adb`) ↔ `tests/` (subproyecto ejecutable) |
-| **Indicador de fallo** | Constante del paquete (`Failure_Value : constant Integer := -1`); nunca excepciones |
+| **Indicador de fallo** | Constante del paquete (`Failure_Value : constant Integer := -1`); nunca excepciones. Excepción: `distributed_sort` usa `null` (acceso a arreglo) para la entrada ausente, según su contrato |
 | **Contrato** | El `.ads` declara los tipos y las firmas; los ADT son tipos privados con la representación en la parte privada |
 | **Verificación estática** | Las comprobaciones de estilo de GNAT en la propia compilación (`-gnaty`) |
 | **Artefactos** | `obj/`, `lib/`, `bin/`, `alire/` y `config/` los ignora el `.gitignore` de cada módulo |
@@ -104,6 +115,9 @@ cd ../data_structures_advanced && alr build && alr -C tests run
 
 # Efficient Sort
 cd ../efficient_sort && alr build && alr -C tests run
+
+# Distributed Sort
+cd ../distributed_sort && alr build && alr -C tests run
 ```
 
 ---
