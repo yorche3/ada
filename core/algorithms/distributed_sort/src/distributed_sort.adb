@@ -5,6 +5,20 @@ package body Distributed_Sort is
    procedure Free_Sequence is new Ada.Unchecked_Deallocation
      (Integer_Array, Integer_Array_Access);
 
+   --  Tabla de conteo de Counting_Sort: en el monticulo, porque su tamano
+   --  es proporcional al maximo y no cabe en la pila para entradas grandes.
+   type Count_Table is array (Long_Long_Integer range <>) of Natural;
+   type Count_Table_Access is access Count_Table;
+   procedure Free_Table is new Ada.Unchecked_Deallocation
+     (Count_Table, Count_Table_Access);
+
+   --  Arreglo de cubetas de Bucket_Sort: una entrada por elemento, asi que
+   --  tambien va en el monticulo.
+   type Bucket_Array is array (Positive range <>) of Integer_Array_Access;
+   type Bucket_Array_Access is access Bucket_Array;
+   procedure Free_Buckets is new Ada.Unchecked_Deallocation
+     (Bucket_Array, Bucket_Array_Access);
+
    --  Maximo de una secuencia no vacia (precondicion del pseudocodigo).
    --  Recorre por el rango de la secuencia, sin suponer que empiece en 1.
    function Maximum (Arr : Integer_Array) return Natural is
@@ -71,15 +85,16 @@ package body Distributed_Sort is
          declare
             Max_Val : constant Natural := Maximum (Arr.all);
             --  Arreglo de contadores por cubeta, para determinar el
-            --  tamaño de cada una.
-            Counts  : array (1 .. N) of Natural := (others => 0);
-            --  Cursors para cada cubeta, indicando la siguiente posición
+            --  tamano de cada una.
+            Counts  : Integer_Array_Access :=
+              new Integer_Array'(1 .. N => 0);
+            --  Cursors para cada cubeta, indicando la siguiente posicion
             --  libre.
-            Cursors : array (1 .. N) of Natural := (others => 0);
-            --  Arreglo de cubetas, cada una con su propio arreglo dinámico.
-            Buckets : array (1 .. N) of Integer_Array_Access :=
-              (others => null);
-            --  Posición actual en la salida, para volcar las cubetas
+            Cursors : Integer_Array_Access :=
+              new Integer_Array'(1 .. N => 0);
+            --  Arreglo de cubetas, cada una con su propio arreglo dinamico.
+            Buckets : Bucket_Array_Access := new Bucket_Array'(1 .. N => null);
+            --  Posicion actual en la salida, para volcar las cubetas
             --  ordenadas.
             Pos  : Positive;
             Next : Natural := 0;
@@ -109,6 +124,10 @@ package body Distributed_Sort is
                end loop;
                Free_Sequence (Buckets (I));
             end loop;
+            --  Ya solo queda Result; se liberan los arreglos de trabajo.
+            Free_Sequence (Counts);
+            Free_Sequence (Cursors);
+            Free_Buckets (Buckets);
          end;
          return Result;
       end;
@@ -182,8 +201,7 @@ package body Distributed_Sort is
             Max_Val : constant Natural := Maximum (Arr.all);
             K       : constant Long_Long_Integer :=
               Long_Long_Integer (Max_Val) + 1;
-            Count   : array (Long_Long_Integer range 1 .. K) of Natural :=
-              (others => 0);
+            Count   : Count_Table_Access := new Count_Table'(1 .. K => 0);
          begin
             --  4. Frecuencias de cada clave.
             for X in Arr.all'Range loop
@@ -210,6 +228,8 @@ package body Distributed_Sort is
                   Count (Key) := Slot - 1;
                end;
             end loop;
+            --  La tabla ya no hace falta; Output es de quien llama.
+            Free_Table (Count);
          end;
          --  7. Se devuelve la salida nueva.
          return Output;
