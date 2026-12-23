@@ -176,14 +176,23 @@ package body Distributed_Sort is
          declare
             --  3. Tabla de tamano k = max_val + 1; Count (x + 1) es el
             --  contador de la clave x (base 1 frente a la base 0 del
-            --  pseudocodigo).
+            --  pseudocodigo). K y los indices se calculan en 64 bits para
+            --  que max_val + 1 no desborde; la tabla de k celdas es la
+            --  memoria de la referencia, proporcional al maximo.
             Max_Val : constant Natural := Maximum (Arr.all);
-            K       : constant Positive := Max_Val + 1;
-            Count   : Integer_Array := (1 .. K => 0);
+            K       : constant Long_Long_Integer :=
+              Long_Long_Integer (Max_Val) + 1;
+            Count   : array (Long_Long_Integer range 1 .. K) of Natural :=
+              (others => 0);
          begin
             --  4. Frecuencias de cada clave.
             for X in Arr.all'Range loop
-               Count (Arr.all (X) + 1) := Count (Arr.all (X) + 1) + 1;
+               declare
+                  Key : constant Long_Long_Integer :=
+                    Long_Long_Integer (Arr.all (X)) + 1;
+               begin
+                  Count (Key) := Count (Key) + 1;
+               end;
             end loop;
             --  5. Acumulados: fin exclusivo del grupo de cada clave.
             for I in 2 .. K loop
@@ -192,8 +201,14 @@ package body Distributed_Sort is
             --  6. De derecha a izquierda: colocacion estable, cada elemento
             --  ocupa la ultima posicion libre de su grupo.
             for I in reverse Arr.all'Range loop
-               Output (Count (Arr.all (I) + 1)) := Arr.all (I);
-               Count (Arr.all (I) + 1) := Count (Arr.all (I) + 1) - 1;
+               declare
+                  Key  : constant Long_Long_Integer :=
+                    Long_Long_Integer (Arr.all (I)) + 1;
+                  Slot : constant Natural := Count (Key);
+               begin
+                  Output (Slot) := Arr.all (I);
+                  Count (Key) := Slot - 1;
+               end;
             end loop;
          end;
          --  7. Se devuelve la salida nueva.
